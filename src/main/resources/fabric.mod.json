@@ -1,0 +1,38 @@
+{
+	"schemaVersion": 1,
+	"id": "figura_offline",
+	"version": "${version}",
+	"name": "Figura Yo ho ho!",
+	"description": "This mod allows you to work the figure on the pirated version of the game.",
+	"authors": [
+		"Jaeforzs"
+	],
+	"contact": {
+		"homepage": "https://fabricmc.net/",
+		"sources": "https://github.com/FabricMC/fabric-example-mod"
+	},
+	"license": "CC0-1.0",
+	"icon": "assets/figura_offline/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"me.jaeforzs.FiguraYoHoHo"
+		],
+		"client": [
+			"me.jaeforzs.FiguraYoHoHoClient"
+		]
+	},
+	"mixins": [
+		"figura_offline.mixins.json",
+		{
+			"config": "figura_offline.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.17.2",
+		"minecraft": ">=1.19.2 <=1.20.1",
+		"java": ">=17",
+		"fabric-api": "*"
+	}
+}

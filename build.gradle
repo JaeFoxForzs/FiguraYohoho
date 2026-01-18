@@ -1,0 +1,99 @@
+plugins {
+	// Оставляем твою версию, раз она работает
+	id 'fabric-loom' version "${loom_version}"
+	id 'maven-publish'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+	archivesName = project.archives_base_name
+}
+
+repositories {
+	// Добавь эту строку, если её нет. Она нужна для скачивания обычных java-библиотек.
+	mavenCentral()
+
+	maven {
+		name = "Figura Maven Release"
+		url = uri("https://maven.figuramc.org/releases")
+	}
+	maven { url 'https://maven.quiltmc.org/repository/release/' }
+	maven { url "https://api.modrinth.com/maven" }
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	modImplementation "org.figuramc:figura-fabric:${project.figura_version}"
+
+	// --- ДОБАВИТЬ ВОТ ЭТИ СТРОКИ ---
+	// Библиотека для работы Lua скриптов (из-за неё краш)
+	implementation "org.luaj:luaj-jse:3.0-beta2"
+
+	// Библиотека для веб-сокетов (она тоже понадобится, в логах уже были варнинги про неё)
+	implementation "com.neovisionaries:nv-websocket-client:2.14"
+}
+
+loom {
+	splitEnvironmentSourceSets()
+
+	mods {
+		"figura_addon" {
+			sourceSet sourceSets.main
+		}
+	}
+
+	// В старых версиях Loom иногда нужно явно разрешить маппинги Mojang,
+	// но обычно officialMojangMappings() в dependencies хватает.
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+
+	// --- НАСТРОЙКА МАППИНГОВ ---
+
+	// ВАРИАНТ А: MOJANG (Рекомендую для аддонов Figura)
+	// Это даст тебе прямой доступ к методам Figura без ошибок в названиях.
+	mappings loom.officialMojangMappings()
+
+	// ВАРИАНТ Б: YARN
+	// Если ты категорически хочешь Yarn, раскомментируй строку ниже и закомментируй верхнюю.
+	// Но будь готов, что методы Figura могут называться странно.
+	// mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// --- САМА FIGURA ---
+	// Скачиваем мод и добавляем в среду разработки
+	modImplementation "org.figuramc:figura-fabric:${project.figura_version}"
+}
+
+processResources {
+	inputs.property "version", project.version
+
+	filesMatching("fabric.mod.json") {
+		expand "version": inputs.properties.version
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 17
+	options.encoding = "UTF-8"
+}
+
+java {
+	withSourcesJar()
+	sourceCompatibility = JavaVersion.VERSION_17
+	targetCompatibility = JavaVersion.VERSION_17
+}
+
+jar {
+	from("LICENSE") {
+		rename { "${it}_${base.archivesName.get()}"}
+	}
+}

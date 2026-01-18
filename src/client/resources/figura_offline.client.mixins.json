@@ -1,0 +1,12 @@
+{
+	"required": true,
+	"package": "me.jaeforzs.mixin.client",
+	"compatibilityLevel": "JAVA_17",
+	"client": [
+		"AvatarManagerAccessor",
+        "MixinNetworkStuff"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}
