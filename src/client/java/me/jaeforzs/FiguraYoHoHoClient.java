@@ -2,30 +2,30 @@ package me.jaeforzs;
 
 import me.jaeforzs.networking.YoHoHoClientNetworking;
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.minecraft.network.chat.Component;
+import net.fabricmc.fabric.api.client.command.v1.ClientCommandManager;
+import net.minecraft.network.chat.TextComponent;
 
 import java.util.UUID;
 
 public class FiguraYoHoHoClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
-		// Инициализация твоей сети
-		me.jaeforzs.networking.YoHoHoClientNetworking.init();
+		// Инициализация сети
+		YoHoHoClientNetworking.init();
 
-		// --- ВРЕМЕННЫЙ ТЕСТ ---
-		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-			dispatcher.register(ClientCommandManager.literal("test_network")
-					.executes(context -> {
-						// Пишем в чат игроку
-						context.getSource().sendFeedback(Component.literal("Отправляю тестовый пакет..."));
+		// --- ВРЕМЕННЫЙ ТЕСТ (Адаптировано для 1.18.2) ---
+		// В 1.18.2 регистрируем прямо в DISPATCHER
+		ClientCommandManager.DISPATCHER.register(
+				ClientCommandManager.literal("test_network")
+						.executes(context -> {
+							// Пишем в чат игроку (используем TextComponent)
+							context.getSource().sendFeedback(new TextComponent("Отправляю тестовый пакет..."));
 
-						// Отправляем пакет "Запросить пользователя" со случайным UUID
-						YoHoHoClientNetworking.sendGetUser(UUID.randomUUID());
+							// Отправляем пакет
+							YoHoHoClientNetworking.sendGetUser(UUID.randomUUID());
 
-						return 1;
-					}));
-		});
+							return 1;
+						})
+		);
 	}
 }

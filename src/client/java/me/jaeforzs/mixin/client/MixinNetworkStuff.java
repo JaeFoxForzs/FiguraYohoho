@@ -3,6 +3,8 @@ package me.jaeforzs.mixin.client;
 import com.mojang.datafixers.util.Pair;
 import me.jaeforzs.networking.YoHoHoClientNetworking;
 import net.minecraft.client.Minecraft;
+// Импортируем стандартный компонент перевода для 1.18.2
+import net.minecraft.network.chat.TranslatableComponent;
 import org.figuramc.figura.avatar.UserData;
 import org.figuramc.figura.backend2.NetworkStuff;
 import org.spongepowered.asm.mixin.Mixin;
@@ -62,7 +64,6 @@ public class MixinNetworkStuff {
     @Overwrite(remap = false)
     public static void getAvatar(UserData target, java.util.UUID owner, String id, String hash) {
         if (target.id.version() != 4) return;
-        // System.out.println("Mixin: Запрос скачивания " + id);
         YoHoHoClientNetworking.sendGetAvatar(owner, id, hash);
     }
 
@@ -73,14 +74,12 @@ public class MixinNetworkStuff {
     @Overwrite(remap = false)
     public static void equipAvatar(List<Pair<UUID, String>> avatars) {
         if (avatars == null || avatars.isEmpty()) {
-            // Если список пуст - значит снимаем все
             YoHoHoClientNetworking.sendEquipAvatar(null);
             return;
         }
 
         UUID playerUUID = Minecraft.getInstance().player.getUUID();
 
-        // Ищем в списке аватар, который принадлежит нам
         String idToEquip = null;
         for (Pair<UUID, String> entry : avatars) {
             if (entry.getFirst().equals(playerUUID)) {
@@ -89,18 +88,16 @@ public class MixinNetworkStuff {
             }
         }
 
-        // Отправляем пакет на сервер
         YoHoHoClientNetworking.sendEquipAvatar(idToEquip);
 
-        // Локальное подтверждение (опционально)
-        org.figuramc.figura.gui.FiguraToast.sendToast(org.figuramc.figura.utils.FiguraText.of("backend.equip_success"));
+        // ИСПРАВЛЕНИЕ ЗДЕСЬ:
+        org.figuramc.figura.gui.FiguraToast.sendToast(new TranslatableComponent("backend.equip_success"));
     }
 
     @Overwrite(remap = false)
     public static void uploadAvatar(org.figuramc.figura.avatar.Avatar avatar) {
         if (avatar == null || avatar.nbt == null) return;
 
-        // ГЕНЕРАЦИЯ ID, если его нет, иначе файлы перезапишутся!
         String id = (avatar.id == null || avatar.id.isEmpty()) ? UUID.randomUUID().toString() : avatar.id;
 
         try {
@@ -115,16 +112,18 @@ public class MixinNetworkStuff {
 
             baos.close();
 
-            org.figuramc.figura.gui.FiguraToast.sendToast(org.figuramc.figura.utils.FiguraText.of("backend.upload_success"));
-            org.figuramc.figura.avatar.AvatarManager.localUploaded = true;
+            // ИСПРАВЛЕНИЕ ЗДЕСЬ:
+            org.figuramc.figura.gui.FiguraToast.sendToast(new TranslatableComponent("backend.upload_success"));
 
-            // После загрузки НЕ нужно сразу экипировать, пусть пользователь выберет в меню.
-            // Но если хочешь авто-экипировку, раскомментируй:
-            // YoHoHoClientNetworking.sendEquipAvatar(id);
+            org.figuramc.figura.avatar.AvatarManager.localUploaded = true;
 
         } catch (Exception e) {
             e.printStackTrace();
-            org.figuramc.figura.gui.FiguraToast.sendToast(org.figuramc.figura.utils.FiguraText.of("backend.upload_error"), org.figuramc.figura.gui.FiguraToast.ToastType.ERROR);
+            // ИСПРАВЛЕНИЕ ЗДЕСЬ:
+            org.figuramc.figura.gui.FiguraToast.sendToast(
+                    new TranslatableComponent("backend.upload_error"),
+                    org.figuramc.figura.gui.FiguraToast.ToastType.ERROR
+            );
         }
     }
 
@@ -132,7 +131,9 @@ public class MixinNetworkStuff {
     public static void deleteAvatar(String avatar) {
         String id = (avatar == null || avatar.isEmpty()) ? "avatar" : avatar;
         YoHoHoClientNetworking.sendDeleteAvatar(id);
-        org.figuramc.figura.gui.FiguraToast.sendToast(org.figuramc.figura.utils.FiguraText.of("backend.delete_success"));
+
+        // ИСПРАВЛЕНИЕ ЗДЕСЬ:
+        org.figuramc.figura.gui.FiguraToast.sendToast(new TranslatableComponent("backend.delete_success"));
     }
 
     @Overwrite(remap = false)
