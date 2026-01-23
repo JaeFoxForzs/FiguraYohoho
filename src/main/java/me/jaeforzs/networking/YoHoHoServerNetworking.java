@@ -39,18 +39,26 @@ public class YoHoHoServerNetworking {
             byte[] data = buf.readByteArray();
 
             server.execute(() -> {
-                System.out.println("Server: Получен аватар " + avatarId + " от " + player.getName().getString());
+                System.out.println("Server: Получен новый аватар от " + player.getName().getString());
 
-                // 1. Сохраняем файл
+                // 1. УЗНАЕМ, КАКОЙ АВАТАР СЕЙЧАС НАДЕТ
+                String oldAvatarId = AvatarStorage.getEquippedAvatarId(player.getUUID());
+
+                // 2. ЕСЛИ ЕСТЬ СТАРЫЙ - УДАЛЯЕМ ЕГО ФАЙЛЫ
+                // (Это также удалит запись в active.txt, но мы её сейчас пересоздадим)
+                if (oldAvatarId != null) {
+                    AvatarStorage.deleteAvatar(player.getUUID(), oldAvatarId);
+                    System.out.println("Server: Удален старый файл " + oldAvatarId);
+                }
+
+                // 3. СОХРАНЯЕМ НОВЫЙ
                 AvatarStorage.saveAvatar(player.getUUID(), avatarId, data);
-
-                // 2. Сохраняем реальный хеш (чтобы клиент не перекачивал постоянно)
                 AvatarStorage.saveAvatarHash(player.getUUID(), avatarId, clientHash);
 
-                // 3. ВАЖНО: Сразу надеваем его!
+                // 4. НАДЕВАЕМ ЕГО (Создаем active.txt заново)
                 AvatarStorage.setEquippedAvatar(player.getUUID(), avatarId);
 
-                // 4. Рассылаем всем обновление
+                // 5. Рассылаем всем обновление
                 broadcastUpdate(server, player.getUUID());
             });
         });
