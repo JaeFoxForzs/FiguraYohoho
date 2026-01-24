@@ -1,5 +1,3 @@
-// file: C:/Users/Vladi/MCreatorWorkspaces/figura-yo-ho-ho-template-1.20.1/src/client/java/me/jaeforzs/mixin/client/MixinNetworkStuff.java
-
 package me.jaeforzs.mixin.client;
 
 import com.mojang.datafixers.util.Pair;
@@ -155,6 +153,8 @@ public class MixinNetworkStuff {
         }
     }
 
+    // Вставьте этот метод в ваш существующий MixinNetworkStuff.java
+
     @Inject(method = "uploadAvatar", at = @At("HEAD"), cancellable = true, remap = false)
     private static void onUploadAvatar(org.figuramc.figura.avatar.Avatar avatar, CallbackInfo ci) {
         if (YoHoHoClientNetworking.isOnYoHoHoServer()) {
@@ -166,7 +166,8 @@ public class MixinNetworkStuff {
                     byte[] data = baos.toByteArray();
                     String hash = calculateHash(data);
 
-                    System.out.println("Mixin (YoHoHo): Загрузка " + id);
+                    System.out.println("Mixin (YoHoHo): Загрузка " + id + " (" + data.length + " байт, будет разбито на чанки)");
+
                     YoHoHoClientNetworking.sendUploadAvatar(id, hash, data);
                     baos.close();
 

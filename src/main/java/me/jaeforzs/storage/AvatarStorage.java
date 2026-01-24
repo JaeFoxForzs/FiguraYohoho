@@ -3,6 +3,7 @@ package me.jaeforzs.storage;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -52,7 +53,6 @@ public class AvatarStorage {
         } catch (IOException e) { e.printStackTrace(); }
     }
 
-    // Сохраняем хеш отдельно, чтобы отдавать его клиенту
     public static void saveAvatarHash(UUID owner, String avatarId, String hash) {
         try {
             File hashFile = new File(getUserDir(owner), avatarId + ".hash");
@@ -67,7 +67,6 @@ public class AvatarStorage {
                 return new String(Files.readAllBytes(hashFile.toPath()), StandardCharsets.UTF_8).trim();
             }
         } catch (IOException e) {}
-        // Если хеша нет, генерируем временный на основе файла (для старых загрузок)
         File f = new File(getUserDir(owner), avatarId + ".nbt");
         if (f.exists()) return "hash_" + f.lastModified();
         return "unknown_hash";
@@ -103,7 +102,6 @@ public class AvatarStorage {
             File f = new File(userDir, activeId + ".nbt");
 
             if (f.exists()) {
-                // Используем сохраненный хеш или генерируем
                 String hash = getAvatarHash(owner, activeId);
 
                 JsonObject entry = new JsonObject();
@@ -124,5 +122,55 @@ public class AvatarStorage {
         root.addProperty("trust", 7);
 
         return root.toString();
+    }
+
+    // --- Чанковая загрузка ---
+
+    private static File getTempDir(UUID owner, String uploadId) {
+        File dir = new File(ROOT_DIR, "temp_" + owner.toString() + "_" + uploadId);
+        if (!dir.exists()) dir.mkdirs();
+        return dir;
+    }
+
+    public static void saveAvatarChunk(UUID owner, String uploadId, int chunkIndex, byte[] chunkData) {
+        try {
+            File chunkFile = new File(getTempDir(owner, uploadId), "chunk_" + chunkIndex + ".tmp");
+            Files.write(chunkFile.toPath(), chunkData);
+        } catch (IOException e) { e.printStackTrace(); }
+    }
+
+    public static byte[] assembleAvatarFromChunks(UUID owner, String uploadId, int totalChunks) {
+        try {
+            File tempDir = getTempDir(owner, uploadId);
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+
+            for (int i = 0; i < totalChunks; i++) {
+                File chunkFile = new File(tempDir, "chunk_" + i + ".tmp");
+                if (chunkFile.exists()) {
+                    byte[] chunk = Files.readAllBytes(chunkFile.toPath());
+                    baos.write(chunk);
+                } else {
+                    System.err.println("Отсутствует чанк " + i);
+                    return null;
+                }
+            }
+
+            deleteTempDir(owner, uploadId);
+            return baos.toByteArray();
+        } catch (IOException e) {
+            e.printStackTrace();
+            return null;
+        }
+    }
+
+    private static void deleteTempDir(UUID owner, String uploadId) {
+        File tempDir = new File(ROOT_DIR, "temp_" + owner.toString() + "_" + uploadId);
+        if (tempDir.exists() && tempDir.isDirectory()) {
+            File[] files = tempDir.listFiles();
+            if (files != null) {
+                for (File f : files) f.delete();
+            }
+            tempDir.delete();
+        }
     }
 }
