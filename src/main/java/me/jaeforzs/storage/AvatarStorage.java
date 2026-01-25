@@ -125,7 +125,6 @@ public class AvatarStorage {
     }
 
     // --- Чанковая загрузка ---
-
     private static File getTempDir(UUID owner, String uploadId) {
         File dir = new File(ROOT_DIR, "temp_" + owner.toString() + "_" + uploadId);
         if (!dir.exists()) dir.mkdirs();

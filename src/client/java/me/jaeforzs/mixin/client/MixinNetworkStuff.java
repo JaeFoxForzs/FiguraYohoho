@@ -3,6 +3,7 @@ package me.jaeforzs.mixin.client;
 import com.mojang.datafixers.util.Pair;
 import me.jaeforzs.networking.YoHoHoClientNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.TranslatableComponent;
 import org.figuramc.figura.avatar.UserData;
 import org.figuramc.figura.backend2.NetworkStuff;
 import org.spongepowered.asm.mixin.Mixin;
@@ -22,8 +23,6 @@ public class MixinNetworkStuff {
 
     @Shadow(remap = false) public static int backendStatus;
     @Shadow(remap = false) public static String disconnectedReason;
-
-    // Shadow переменных для пинга, чтобы анимации работали корректно
     @Shadow(remap = false) public static int pingsSent;
     @Shadow(remap = false) public static int lastPing;
 
@@ -44,14 +43,12 @@ public class MixinNetworkStuff {
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true, remap = false)
     private static void onTick(CallbackInfo ci) {
         if (YoHoHoClientNetworking.isOnYoHoHoServer()) {
-            // Эмулируем статус "Подключено", чтобы GUI фигуры не ругался
             if (Minecraft.getInstance().getConnection() != null) {
-                backendStatus = 3; // CONNECTED
+                backendStatus = 3;
                 disconnectedReason = null;
             } else {
-                backendStatus = 1; // DISCONNECTED
+                backendStatus = 1;
             }
-            // Отменяем оригинальный tick, чтобы Figura не пыталась ре-авторизоваться в облаке
             ci.cancel();
         }
     }
@@ -59,7 +56,6 @@ public class MixinNetworkStuff {
     @Inject(method = "isConnected", at = @At("HEAD"), cancellable = true, remap = false)
     private static void onIsConnected(CallbackInfoReturnable<Boolean> cir) {
         if (YoHoHoClientNetworking.isOnYoHoHoServer()) {
-            // Для нашего режима мы подключены, если мы на сервере
             cir.setReturnValue(Minecraft.getInstance().getConnection() != null);
         }
     }
@@ -67,7 +63,6 @@ public class MixinNetworkStuff {
     @Inject(method = "canUpload", at = @At("HEAD"), cancellable = true, remap = false)
     private static void onCanUpload(CallbackInfoReturnable<Boolean> cir) {
         if (YoHoHoClientNetworking.isOnYoHoHoServer()) {
-            // Игнорируем uploadRate (лимиты скорости), на своем сервере можно лить быстро
             cir.setReturnValue(Minecraft.getInstance().getConnection() != null);
         }
     }
@@ -75,12 +70,9 @@ public class MixinNetworkStuff {
     @Inject(method = "getSizeLimit", at = @At("HEAD"), cancellable = true, remap = false)
     private static void onGetSizeLimit(CallbackInfoReturnable<Integer> cir) {
         if (YoHoHoClientNetworking.isOnYoHoHoServer()) {
-            cir.setReturnValue(100 * 1024 * 1024); // 100 MB лимит
+            cir.setReturnValue(100 * 1024 * 1024);
         }
     }
-
-    // --- БЛОКИРОВКА АВТОРИЗАЦИИ ---
-    // Блокируем попытки фигуры постучаться на свои сервера, пока мы в пиратском режиме
 
     @Inject(method = "checkAPI", at = @At("HEAD"), cancellable = true, remap = false)
     private static void blockCheckAPI(CallbackInfo ci) {
@@ -104,24 +96,19 @@ public class MixinNetworkStuff {
 
     @Inject(method = "disconnect", at = @At("HEAD"), cancellable = true, remap = false)
     private static void blockDisconnect(String reason, CallbackInfo ci) {
-        // Не даем фигуре разорвать наше соединение
         if (YoHoHoClientNetworking.isOnYoHoHoServer()) ci.cancel();
     }
-
-    // --- ПЕРЕХВАТ ЛОГИКИ ---
 
     @Inject(method = "getUser", at = @At("HEAD"), cancellable = true, remap = false)
     private static void onGetUser(UserData user, CallbackInfo ci) {
         if (YoHoHoClientNetworking.isOnYoHoHoServer()) {
-            // ВАЖНО: Мы убрали проверку "user.id.version() == 4".
-            // Теперь это будет работать и для Offline UUID (версия 3), что важно для пираток.
             YoHoHoClientNetworking.sendGetUser(user.id);
             ci.cancel();
         }
     }
 
     @Inject(method = "getAvatar", at = @At("HEAD"), cancellable = true, remap = false)
-    private static void onGetAvatar(UserData target, java.util.UUID owner, String id, String hash, CallbackInfo ci) {
+    private static void onGetAvatar(UserData target, UUID owner, String id, String hash, CallbackInfo ci) {
         if (YoHoHoClientNetworking.isOnYoHoHoServer()) {
             YoHoHoClientNetworking.sendGetAvatar(owner, id, hash);
             ci.cancel();
@@ -147,13 +134,10 @@ public class MixinNetworkStuff {
             }
 
             YoHoHoClientNetworking.sendEquipAvatar(idToEquip);
-            org.figuramc.figura.gui.FiguraToast.sendToast(org.figuramc.figura.utils.FiguraText.of("backend.equip_success"));
-
+            org.figuramc.figura.gui.FiguraToast.sendToast(new TranslatableComponent("backend.equip_success"));
             ci.cancel();
         }
     }
-
-    // Вставьте этот метод в ваш существующий MixinNetworkStuff.java
 
     @Inject(method = "uploadAvatar", at = @At("HEAD"), cancellable = true, remap = false)
     private static void onUploadAvatar(org.figuramc.figura.avatar.Avatar avatar, CallbackInfo ci) {
@@ -171,11 +155,14 @@ public class MixinNetworkStuff {
                     YoHoHoClientNetworking.sendUploadAvatar(id, hash, data);
                     baos.close();
 
-                    org.figuramc.figura.gui.FiguraToast.sendToast(org.figuramc.figura.utils.FiguraText.of("backend.upload_success"));
+                    org.figuramc.figura.gui.FiguraToast.sendToast(new TranslatableComponent("backend.upload_success"));
                     org.figuramc.figura.avatar.AvatarManager.localUploaded = true;
                 } catch (Exception e) {
                     e.printStackTrace();
-                    org.figuramc.figura.gui.FiguraToast.sendToast(org.figuramc.figura.utils.FiguraText.of("backend.upload_error"), org.figuramc.figura.gui.FiguraToast.ToastType.ERROR);
+                    org.figuramc.figura.gui.FiguraToast.sendToast(
+                            new TranslatableComponent("backend.upload_error"),
+                            org.figuramc.figura.gui.FiguraToast.ToastType.ERROR
+                    );
                 }
             }
             ci.cancel();
@@ -187,7 +174,7 @@ public class MixinNetworkStuff {
         if (YoHoHoClientNetworking.isOnYoHoHoServer()) {
             String id = (avatar == null || avatar.isEmpty()) ? "avatar" : avatar;
             YoHoHoClientNetworking.sendDeleteAvatar(id);
-            org.figuramc.figura.gui.FiguraToast.sendToast(org.figuramc.figura.utils.FiguraText.of("backend.delete_success"));
+            org.figuramc.figura.gui.FiguraToast.sendToast(new TranslatableComponent("backend.delete_success"));
             ci.cancel();
         }
     }
@@ -196,16 +183,12 @@ public class MixinNetworkStuff {
     private static void onSendPing(int id, boolean sync, byte[] data, CallbackInfo ci) {
         if (YoHoHoClientNetworking.isOnYoHoHoServer()) {
             try {
-                // Создаем буфер через метод фигуры, чтобы формат совпадал
                 java.nio.ByteBuffer buffer = org.figuramc.figura.backend2.websocket.C2SMessageHandler.ping(id, sync, data);
-                // Отправляем через нашу сеть
                 YoHoHoClientNetworking.sendFiguraProto(buffer);
 
-                // ОБНОВЛЯЕМ СТАТИСТИКУ (важно для работы некоторых Lua скриптов)
                 pingsSent++;
                 if (lastPing == 0)
                     lastPing = org.figuramc.figura.FiguraMod.ticks;
-
             } catch (Exception e) {
                 org.figuramc.figura.FiguraMod.LOGGER.error("Failed to send ping", e);
             }
